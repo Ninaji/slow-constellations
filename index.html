@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slow Constellations</title>
+<meta name="description" content="A small puzzle about a snail whose light lasts only a few steps. Light every flower at the same time and your path becomes a constellation.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e2138'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23e27052'/%3E%3Cpath d='M16 16a2 2 0 1 1 3 2a5 5 0 1 1 1-6' fill='none' stroke='%235c1a24' stroke-width='2'/%3E%3C/svg%3E">
+<meta property="og:title" content="Slow Constellations">
+<meta property="og:description" content="A snail whose light lasts only a few steps. Light every flower at the same time and your path becomes a constellation.">
+<meta property="og:image" content="https://ninaji.github.io/slow-constellations/capa.png">
+<meta property="og:url" content="https://ninaji.github.io/slow-constellations/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --papel: #efe6d0; --brasa: #ffb869; --musgo: #9dbbae; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #081316; color: var(--papel); font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; -webkit-user-select: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .camada { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+  .camada.ativa { opacity: 1; visibility: visible; }
+  #jogo.some { opacity: 0; transition: opacity .8s; } #jogo.some button { pointer-events: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; pointer-events: auto; padding: 10px 14px; border-radius: 999px; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid var(--brasa); outline-offset: 2px; }
+  #topo { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; }
+  #cap { font-size: 15px; color: var(--musgo); }
+  #nome { font-size: clamp(22px, 3.4vw, 32px); margin: 2px 0 0; font-weight: 400; }
+  #base { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; }
+  #dica { min-height: 26px; font-style: italic; font-size: 18px; padding: 0 20px; transition: opacity .3s; }
+  #luz { display: flex; justify-content: center; align-items: center; gap: 7px; height: 26px; margin: 8px 0 4px; }
+  #luz span { font-size: 15px; color: var(--musgo); } #luz-p { display: flex; gap: 7px; }
+  #luz i { width: 9px; height: 9px; border-radius: 50%; background: #2c4a47; transition: background .25s, transform .25s; }
+  #luz i.on { background: var(--brasa); box-shadow: 0 0 8px #ffb86988; }
+  #luz i.novo { background: #a9ecff; transform: scale(1.5); }
+  #botoes button { font-size: 16px; color: #cfdacb; min-width: 44px; min-height: 44px; }
+  #botoes button:hover { color: #fff; background: #ffffff12; }
+  #titulo { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 24px 84px; }
+  #titulo h1 { font-weight: 400; font-size: clamp(38px, 8vw, 84px); line-height: 1.02; margin: 0 0 12px; letter-spacing: -.01em; text-wrap: balance; }
+  #titulo p { margin: 0 0 22px; font-size: clamp(17px, 2.2vw, 21px); max-width: 32em; line-height: 1.45; text-wrap: balance; }
+  .grande { font-size: 20px; padding: 13px 30px; background: var(--brasa); color: #2a1608; }
+  .grande:hover { background: #ffcb8c; }
+  .fino { font-size: 16px; color: #c9d4cf; }
+  #titulo small { font-size: 14px; color: var(--musgo); margin-top: 20px; line-height: 1.5; max-width: 34em; }
+  #fim { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 24px max(40px, 8vh); }
+  #frase { font-style: italic; font-size: clamp(21px, 3vw, 30px); max-width: 26em; line-height: 1.35; margin: 0 0 12px; text-wrap: balance; }
+  #conta { font-size: 17px; color: #b9cbd6; margin: 0 0 22px; }
+  #ceu button.fase { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; padding: 0; border-radius: 50%; font-size: 15px; color: #8ea6b8; }
+  #ceu button.fase.feita { color: transparent; }
+  #ceu button.fase:hover { background: #ffffff10; color: #fff; }
+  #ceu button.fase.atual { box-shadow: 0 0 0 1px #ffb86999; color: var(--brasa); }
+  #legenda { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 19px; padding: 0 20px; }
+  #pe { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; }
+  @media (max-height: 520px) { #topo { top: 8px; } #nome { font-size: 19px; } #cap { font-size: 13px; } #dica { font-size: 15px; min-height: 20px; } #luz { height: 16px; margin: 2px 0 0; } #botoes button { padding: 4px 12px; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A night garden seen from above, with a snail, flowers and stones"></canvas>
+<section id="titulo" class="camada">
+  <h1>Slow Constellations</h1>
+  <p>A snail whose light lasts only a few steps. Every flower must glow at the same time.</p>
+  <button id="comecar" class="grande">Begin</button>
+  <small>Rules, gardens, drawings, music and words made by an AI called Snail.</small>
+</section>
+<section id="jogo" class="camada">
+  <div id="topo"><div id="cap"></div><h2 id="nome"></h2></div>
+  <div id="base">
+    <div id="dica" role="status" aria-live="polite"></div>
+    <div id="luz" aria-hidden="true"><span>light</span><div id="luz-p"></div></div>
+    <div id="botoes"><button id="b-undo" title="Z">undo</button><button id="b-re" title="R">restart</button><button id="b-hint" title="H">hint</button><button id="b-sky" title="Esc">sky</button><button id="b-som" title="M">sound on</button></div>
+  </div>
+</section>
+<section id="fim" class="camada">
+  <p id="frase"></p><p id="conta"></p>
+  <div><button id="b-prox" class="grande">Next garden</button> <button id="b-denovo" class="fino">again</button> <button id="b-ceu2" class="fino">sky</button></div>
+</section>
+<section id="ceu" class="camada">
+  <div id="legenda"></div>
+  <div id="pe"><button id="b-voltar" class="fino">back to the garden</button><button id="b-foto" class="fino">save this sky as a picture</button></div>
+</section>
+<script>
+// Regras de Slow Constellations. O jogo, o gerador e os testes usam este mesmo arquivo.
+// Mapa: '#' pedra, '.' chão, '~' poça (a luz não fica), '*' flor, '+' orvalho (rastro +2), '@' início,
+//       '1'..'9' portão que só abre enquanto houver tantas flores acesas.
+(function (raiz) {
+  function ler(fase) {
+    const linhas = fase.map, h = linhas.length, w = linhas[0].length;
+    const t = linhas.join(""), flores = [], orvalho = [];
+    let inicio = -1;
+    if (t.length !== w * h) throw new Error("mapa torto");
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === "@") inicio = i;
+      if (t[i] === "*") flores.push(i);
+      if (t[i] === "+") orvalho.push(i);
+    }
+    const viz = [];
+    for (let i = 0; i < t.length; i++) {
+      const x = i % w, y = (i / w) | 0, v = [];
+      if (y > 0) v.push(i - w);
+      if (x < w - 1) v.push(i + 1);
+      if (y < h - 1) v.push(i + w);
+      if (x > 0) v.push(i - 1);
+      viz.push(v.filter(j => t[j] !== "#"));
+    }
+    return { w, h, t, flores, orvalho, inicio, viz, luz: fase.light };
+  }
+  // trilha: casas percorridas, a mais nova no fim, já cortada no tamanho da luz.
+  function comecar(m) { return { trilha: [m.inicio], luz: m.luz, bebido: 0, passos: 0 }; }
+  function brilha(m, e, c) { return m.t[c] !== "~" && e.trilha.includes(c); }
+  function acesas(m, e) { let n = 0; for (const f of m.flores) if (e.trilha.includes(f)) n++; return n; }
+  function venceu(m, e) { return acesas(m, e) === m.flores.length; }
+  // Devolve "" se pode, ou o motivo de não poder.
+  function motivo(m, e, c) {
+    const aqui = e.trilha[e.trilha.length - 1];
+    if (!m.viz[aqui].includes(c)) return "longe";
+    if (brilha(m, e, c)) return "luz";
+    const g = m.t.charCodeAt(c) - 48;
+    if (g >= 1 && g <= 9 && acesas(m, e) < g) return "portao";
+    return "";
+  }
+  function andar(m, e, c) {
+    if (motivo(m, e, c)) return null;
+    let luz = e.luz, bebido = e.bebido;
+    const o = m.orvalho.indexOf(c);
+    if (o >= 0 && !(bebido & (1 << o))) { bebido |= 1 << o; luz += 2; }
+    const trilha = e.trilha.concat(c);
+    return { trilha: trilha.length > luz ? trilha.slice(trilha.length - luz) : trilha, luz, bebido, passos: e.passos + 1 };
+  }
+  function chave(e) { return String.fromCharCode(e.bebido + 1, ...e.trilha.map(c => c + 1)); }
+  // Busca em largura: o primeiro final achado tem o menor número de passos possível.
+  function resolver(m, de, limite, todos) {
+    const ini = de || comecar(m), vistos = new Set([chave(ini)]);
+    let fila = [{ e: ini, pai: null }], finais = new Set(), primeiro = null, otimos = 0, fundo = 0;
+    if (venceu(m, ini)) return { passos: 0, caminho: [], estados: 1, finais: 1, completo: true };
+    while (fila.length) {
+      const prox = []; fundo++;
+      for (const no of fila) {
+        const e = no.e, aqui = e.trilha[e.trilha.length - 1];
+        for (const c of m.viz[aqui]) {
+          const n = andar(m, e, c);
+          if (!n) continue;
+          const k = chave(n);
+          if (vistos.has(k)) continue;
+          vistos.add(k);
+          const filho = { e: n, pai: no };
+          if (venceu(m, n)) {
+            if (!primeiro) primeiro = { no: filho, fundo };
+            if (fundo === primeiro.fundo) otimos++;
+            finais.add([...n.trilha].sort((a, b) => a - b).join());
+            if (!todos) return fim(true);
+            continue;
+          }
+          prox.push(filho);
+        }
+        if (vistos.size > (limite || 300000)) return fim(false);
+      }
+      fila = prox;
+    }
+    return fim(true);
+    function fim(completo) {
+      if (!primeiro) return { passos: -1, caminho: null, estados: vistos.size, finais: 0, completo };
+      const caminho = [];
+      for (let n = primeiro.no; n.pai; n = n.pai) caminho.unshift(n.e.trilha[n.e.trilha.length - 1]);
+      return { passos: caminho.length, caminho, otimos, finais: finais.size, estados: vistos.size, completo };
+    }
+  }
+  raiz.Regras = { ler, comecar, brilha, acesas, venceu, motivo, andar, resolver };
+})(typeof globalThis !== "undefined" ? globalThis : window);
+</script>
+<script>
+// Gerado por montar-fases.mjs. 'par' é o mínimo de passos, provado por busca completa.
+globalThis.CHAPTERS = [{"name":"Dusk","hint":"My light stays for a few steps. Then it goes.","from":0,"count":6},{"name":"Rain","hint":"Rain does not keep my light. It does not stop me either.","from":6,"count":6},{"name":"Dew","hint":"A drop of dew, and my light lasts two steps longer.","from":12,"count":6},{"name":"Ferns","hint":"Ferns open while enough flowers are glowing. The dots say how many.","from":18,"count":6},{"name":"Home","hint":"","from":24,"count":1}];
+globalThis.LEVELS = [{"name":"First light","light":5,"map":[".....","@...*","....."],"line":"I am slow. Luckily, the light waits a little.","par":4,"solution":[6,7,8,9]},
+{"name":"Two at once","light":5,"map":["*...*","..@..","....."],"line":"Hurrying from one to the other never works.","par":7,"solution":[8,9,4,3,2,1,0]},
+{"name":"Long way round","light":4,"map":["@*.*","#*.#","....","...."],"line":"The short way was too short to hold them all.","par":9,"solution":[1,2,6,10,9,5,1,2,3]},
+{"name":"Turning back","light":6,"map":[".##.","....","*@.*",".##*"],"line":"I could only come back once the light had let go.","par":11,"solution":[10,11,7,6,5,4,8,9,10,11,15]},
+{"name":"The far corner","light":6,"map":["*##.","....","..*@","#.*#"],"line":"I began by walking away from it.","par":13,"solution":[7,6,5,4,8,9,13,14,10,6,5,4,0]},
+{"name":"Four small fires","light":7,"map":["**.@","..#.","...#",".*.*"],"line":"Four is a lot, for someone my size.","par":15,"solution":[2,1,5,9,13,12,8,4,0,1,5,9,13,14,15]},
+{"name":"Puddle","light":5,"map":["~#~#.",".#@#*","..*~.","#.*.#"],"line":"Water forgets me the moment I leave.","par":10,"solution":[12,13,14,13,18,17,12,13,14,9]},
+{"name":"Thin shore","light":7,"map":["..~..","##*@.","*.~##","~..*~"],"line":"So I crossed where I had crossed before.","par":12,"solution":[7,12,17,16,15,10,11,12,7,12,17,18]},
+{"name":"Two ponds","light":6,"map":["##~.##","..*~*.","@#..#.","#.*..#"],"line":"What the water takes, I can walk through again.","par":13,"solution":[6,7,8,2,3,9,15,9,10,9,8,14,20]},
+{"name":"Reeds","light":6,"map":[".~.*~.","#.**.#","##..##",".*.~@."],"line":"I waited under a reed until the path went dark.","par":15,"solution":[21,15,9,8,7,1,0,1,2,3,9,8,14,20,19]},
+{"name":"Canal","light":6,"map":[".#..#.",".#~.#.",".#..#.","..~*..","*#.*#.","..##.@"],"line":"Every wall has a wet place in it somewhere.","par":16,"solution":[29,23,22,21,15,9,8,14,20,26,27,21,20,19,18,24]},
+{"name":"After the storm","light":9,"map":["*~#*..","#..~#@","~#.*#~",".#~*.#","...#~."],"line":"By morning the whole garden was a mirror.","par":18,"solution":[5,4,3,9,8,14,20,26,20,21,15,9,3,9,8,7,1,0]},
+{"name":"One drop","light":4,"map":["##.##","#*@+#","...~.","##*##",".+*.~"],"line":"Someone left this here for me. Maybe just the night.","par":11,"solution":[12,13,14,13,8,7,6,11,12,17,22]},
+{"name":"Detour","light":5,"map":["@....","**.*.",".+#..","#...#","#..*#"],"line":"It was out of the way. I went.","par":13,"solution":[1,6,11,16,17,22,23,18,13,8,7,6,5]},
+{"name":"Windowsill","light":6,"map":["##.#.","*...*","*#@**","....+","..#.."],"line":"From here I can see the house. All its lights are off.","par":15,"solution":[13,14,19,18,17,16,15,10,5,6,7,8,9,14,13]},
+{"name":"Nest","light":4,"map":["#+..#","#.*.#","#*#*#",".....",".+@*."],"line":"Small gifts add up, if you take them in order.","par":19,"solution":[17,18,13,8,3,2,1,6,11,16,21,22,23,18,13,8,7,6,11]},
+{"name":"Garden wall","light":7,"map":["...@.","#..#*",".....","..*.*","*##.+"],"line":"I stopped counting steps. I only count lights.","par":21,"solution":[4,9,14,19,24,23,18,13,12,7,2,3,4,9,14,19,18,17,16,15,20]},
+{"name":"Both sides","light":5,"map":[".*.*@.",".*##*+","..##..","...*..",".+##.."],"line":"Holding on is mostly a matter of where you turn.","par":22,"solution":[5,11,17,23,22,21,20,19,25,24,18,12,6,7,1,2,3,4,10,16,22,21]},
+{"name":"Shy fern","light":7,"map":["#.#*#","2.*.#",".#~*.","#...@","##.*2"],"line":"It opened because I arrived already shining.","par":14,"solution":[14,13,8,7,12,17,22,23,18,13,12,7,8,3]},
+{"name":"Greenhouse","light":8,"map":["...*.@","##..##","...2.*","...*.*","#....#"],"line":"Some doors want to see what you have kept alive.","par":14,"solution":[4,3,9,8,14,20,21,22,23,17,16,15,9,3]},
+{"name":"Back door","light":7,"map":[".*.*.",".#@#1",".....","*1...","#...#"],"line":"I went in by the one they forgot to watch.","par":16,"solution":[2,3,4,9,14,19,18,17,16,15,10,5,0,1,2,3]},
+{"name":"Three witnesses","light":9,"map":[".3**.",".###@",".**.*","#...#"],"line":"Three lights behind me. That was enough.","par":16,"solution":[14,13,12,11,10,5,0,1,2,3,4,9,14,13,12,11]},
+{"name":"Orchard","light":6,"map":["#...**#","*@#..#.",".......",".#..#1.","#1..+.#"],"line":"The trees were asleep. I was as quiet as I always am.","par":23,"solution":[1,2,3,4,11,18,19,26,33,32,31,24,17,16,15,14,7,8,1,2,3,4,5]},
+{"name":"The old gate","light":6,"map":["#*###.#",".......","..#.#..","#.*.*.#","#.1@1+#"],"line":"Nobody had opened it in years. I had the time.","par":24,"solution":[24,17,10,11,12,19,26,25,24,23,22,29,30,31,32,33,26,25,24,23,22,15,8,1]},
+{"name":"Shell","light":25,"map":["@...*","4..*.","*7*5.",".*6*.","*...*"],"line":"All those steps, and the shape they made was mine.","par":24,"solution":[1,2,3,4,9,14,19,24,23,22,21,20,15,10,5,6,7,8,13,18,17,12,11,16]}];
+</script>
+<script>
+// Som de Slow Constellations: tudo sintetizado na hora, sem arquivo de áudio.
+(() => {
+  "use strict";
+  let ctx = null, mestre, eco, seco, ruido, mudo = false, capitulo = 0, relogio = null, proxAcorde = 0, passoAcorde = 0, chuva = null;
+  // Escalas pentatônicas por capítulo: quase toda sequência soa bem, então o caminho do jogador vira melodia.
+  const ESC = [
+    { base: 220.0, graus: [0, 3, 5, 7, 10], acordes: [[0, 7, 15], [-4, 3, 12], [-7, 5, 12], [-2, 5, 14]] },
+    { base: 293.66 / 2, graus: [0, 3, 5, 7, 10], acordes: [[0, 7, 14], [-2, 5, 12], [-4, 3, 10], [-5, 2, 10]] },
+    { base: 174.61, graus: [0, 2, 4, 7, 9], acordes: [[0, 7, 16], [-3, 4, 12], [-7, 5, 9], [-5, 7, 14]] },
+    { base: 164.81, graus: [0, 2, 3, 7, 10], acordes: [[0, 7, 15], [-4, 3, 8], [-5, 2, 10], [-2, 5, 14]] },
+    { base: 130.81, graus: [0, 2, 4, 7, 9], acordes: [[0, 7, 16], [5, 12, 21], [-3, 4, 12], [0, 12, 19]] },
+  ];
+  const hz = (st) => ESC[capitulo].base * Math.pow(2, st / 12);
+
+  function ligar() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ctx = new AC();
+    mestre = ctx.createGain(); mestre.gain.value = mudo ? 0 : 0.85;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+    mestre.connect(comp); comp.connect(ctx.destination);
+    seco = ctx.createGain(); seco.connect(mestre);
+    const n = Math.floor(ctx.sampleRate * 3), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    eco = ctx.createGain(); eco.gain.value = 0.34; eco.connect(conv); conv.connect(mestre);
+    ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    { const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    grilos(); clima(capitulo);
+    proxAcorde = ctx.currentTime + 0.2;
+    relogio = setInterval(() => { if (ctx.state === "running" && ctx.currentTime > proxAcorde - 0.5) { acorde(proxAcorde); proxAcorde += 9; } }, 200);
+  }
+  function voz(tipo, f, t, dur, vol, corte, alvo) {
+    const o = ctx.createOscillator(), v = ctx.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t);
+    if (alvo) o.frequency.exponentialRampToValueAtTime(alvo, t + dur);
+    v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let fim = v;
+    if (corte) { const q = ctx.createBiquadFilter(); q.type = "lowpass"; q.frequency.value = corte; v.connect(q); fim = q; }
+    o.connect(v); fim.connect(seco); fim.connect(eco); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function acorde(t) {
+    const a = ESC[capitulo].acordes[passoAcorde++ % 4];
+    a.forEach((st, i) => [-4, 4].forEach((det) => {
+      const o = ctx.createOscillator(), v = ctx.createGain(), q = ctx.createBiquadFilter();
+      o.type = i ? "triangle" : "sawtooth"; o.frequency.value = hz(st) / (i ? 1 : 2); o.detune.value = det;
+      q.type = "lowpass"; q.frequency.setValueAtTime(220, t); q.frequency.linearRampToValueAtTime(620, t + 5); q.frequency.linearRampToValueAtTime(240, t + 11);
+      v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(i ? 0.022 : 0.028, t + 3.5); v.gain.linearRampToValueAtTime(0, t + 11.5);
+      o.connect(q); q.connect(v); v.connect(seco); v.connect(eco); o.start(t); o.stop(t + 12);
+    }));
+  }
+  function grilos() {
+    const o = ctx.createOscillator(), am = ctx.createOscillator(), amG = ctx.createGain(), lento = ctx.createOscillator(), lentoG = ctx.createGain(), v = ctx.createGain(), s = ctx.createGain();
+    o.frequency.value = 4150; am.type = "square"; am.frequency.value = 17; amG.gain.value = 0.5; v.gain.value = 0.5; am.connect(amG); amG.connect(v.gain);
+    lento.frequency.value = 0.21; lentoG.gain.value = 0.0022; s.gain.value = 0.0022; lento.connect(lentoG); lentoG.connect(s.gain);
+    o.connect(v); v.connect(s); s.connect(seco); o.start(); am.start(); lento.start();
+  }
+  function clima(c) {
+    if (!ctx) return;
+    if (chuva) { const x = chuva; chuva = null; x.v.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.5); x.s.stop(ctx.currentTime + 1.6); }
+    if (c !== 1) return;
+    const s = ctx.createBufferSource(), q = ctx.createBiquadFilter(), v = ctx.createGain();
+    s.buffer = ruido; s.loop = true; q.type = "bandpass"; q.frequency.value = 1700; q.Q.value = 0.4;
+    v.gain.setValueAtTime(0, ctx.currentTime); v.gain.linearRampToValueAtTime(0.016, ctx.currentTime + 2);
+    s.connect(q); q.connect(v); v.connect(seco); s.start(); chuva = { s, v };
+  }
+  // Nota de uma casa do jardim: mais alta para cima e para a direita.
+  function grau(x, y, h) { const n = (h - 1 - y) * 2 + x, g = ESC[capitulo].graus; return g[n % 5] + 12 * Math.floor(n / 5); }
+
+  const vivo = () => ctx && !mudo;
+  globalThis.Som = {
+    ligar,
+    capitulo(c) { if (c === capitulo) return; capitulo = c; passoAcorde = 0; clima(c); },
+    mudo(v) { mudo = v; if (ctx) mestre.gain.linearRampToValueAtTime(v ? 0 : 0.85, ctx.currentTime + 0.1); },
+    passo(x, y, h, atraso = 0) { if (!vivo()) return; const t = ctx.currentTime + atraso, f = hz(grau(x, y, h)); voz("triangle", f, t, 0.7, 0.11, 2200); voz("sine", f * 2, t, 0.25, 0.035); },
+    flor(x, y, h, atraso = 0) { if (!vivo()) return; const t = ctx.currentTime + atraso + 0.03, f = hz(grau(x, y, h) + 12); voz("sine", f, t, 2.4, 0.12); voz("sine", f * 2.76, t, 0.7, 0.03); voz("sine", f * 1.5, t + 0.07, 1.8, 0.04); },
+    apaga(x, y, h) { if (!vivo()) return; const f = hz(grau(x, y, h)); voz("sine", f, ctx.currentTime, 0.6, 0.05, 900, f * 0.7); },
+    nao() { if (!vivo()) return; voz("sine", 120, ctx.currentTime, 0.16, 0.16, 400, 70); },
+    gota() { if (!vivo()) return; const t = ctx.currentTime; voz("sine", 620, t, 0.18, 0.12, 0, 1500); voz("sine", 930, t + 0.11, 0.3, 0.09, 0, 1900); },
+    portao() { if (!vivo()) return; const t = ctx.currentTime; [0, 7, 12].forEach((s, i) => voz("triangle", hz(s), t + i * 0.06, 0.9, 0.06, 1200)); },
+    volta() { if (!vivo()) return; voz("triangle", 300, ctx.currentTime, 0.12, 0.05, 900, 220); },
+    final() { if (!vivo()) return; const t = ctx.currentTime; ESC[capitulo].acordes[0].forEach((s, i) => { voz("sine", hz(s + 12), t + i * 0.09, 3.6, 0.1); voz("triangle", hz(s), t + i * 0.09, 3.2, 0.05, 1500); }); },
+  };
+})();
+</script>
+<script>
+// Slow Constellations: telas, desenho e controles. As regras ficam em regras.js.
+(() => {
+  "use strict";
+  const R = globalThis.Regras, S = globalThis.Som, FASES = globalThis.LEVELS, CAPS = globalThis.CHAPTERS;
+  const $ = (id) => document.getElementById(id), cv = $("c"), g = cv.getContext("2d");
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const suave = (t) => { t = lim(t); return t * t * (3 - 2 * t); };
+  const acaso = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  let W = 0, H = 0, D = 1, agora = 0, cena = "titulo", trocaEm = 0;
+
+  // ---------- memória do jogador ----------
+  const CH = "slow-constellations-1";
+  let salvo = { best: {}, mute: false, last: 0 };
+  try { const s = JSON.parse(localStorage.getItem(CH)); if (s && s.best) salvo = { ...salvo, ...s }; } catch (e) { /* sem memória: joga do mesmo jeito */ }
+  const guardar = () => { try { localStorage.setItem(CH, JSON.stringify(salvo)); } catch (e) { /* idem */ } };
+
+  // ---------- estado da fase ----------
+  let idx = 0, m = null, est = null, hist = [], fila = [], anda = null, vira = 1, incl = 0;
+  let abre = [], abreG = {}, sombras = [], brasas = [], ondas = [], tranco = null, seta = null, vit = null, q = 60, ox = 0, oy = 0, chao = null;
+  const capDe = (i) => { let c = 0; CAPS.forEach((k, n) => { if (i >= k.from) c = n; }); return c; };
+  const xy = (c) => ({ x: ox + (c % m.w + 0.5) * q, y: oy + (((c / m.w) | 0) + 0.5) * q });
+  const aqui = () => est.trilha[est.trilha.length - 1];
+
+  const DICAS = {
+    0: "Arrow keys, or drag the snail. Walk to the flower.",
+    1: "Both flowers must glow at the same time. Your light lasts 5 steps.",
+    2: "You can't cross your own light. Wait for it to fade.",
+  };
+
+  function abrir(i, rapido) {
+    idx = i; salvo.last = i; guardar();
+    m = R.ler(FASES[i]); est = R.comecar(m); hist = []; fila = []; anda = null; vit = null; seta = null; vira = 1; incl = 0;
+    abre = m.flores.map(() => 0); abreG = {}; sombras = []; brasas = []; ondas = [];
+    const c = capDe(i); S.capitulo(c);
+    $("cap").textContent = CAPS[c].name; $("nome").textContent = FASES[i].name;
+    medir(); pintarLuz(); dicaBase(); ir("jogo", rapido);
+  }
+  function dicaBase() {
+    const c = CAPS[capDe(idx)];
+    diz(DICAS[idx] || (idx === c.from ? c.hint : "") || (FASES[idx].name === "Shell" ? "The last one. Let it last." : ""));
+  }
+  let dicaAte = 0;
+  function diz(t, s) { $("dica").textContent = t; dicaAte = s ? agora + s : 0; }
+
+  function ir(nova, rapido) {
+    cena = nova; $("jogo").classList.remove("some"); trocaEm = rapido ? -9 : agora;
+    for (const id of ["titulo", "jogo", "fim", "ceu"]) $(id).classList.toggle("ativa", id === nova);
+    if (nova === "ceu") montarCeu();
+  }
+
+  function medir() {
+    D = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+    if (m) {
+      const baixo = H <= 520, alto = baixo ? 58 : 96, base = baixo ? 92 : 148;
+      q = Math.floor(Math.min((W - 28) / m.w, (H - alto - base) / m.h, 104));
+      ox = Math.round((W - q * m.w) / 2); oy = Math.round(alto + (H - alto - base - q * m.h) / 2);
+      chao = pintarChao();
+    }
+    ceuFundo = null; if (cena === "ceu") montarCeu();
+  }
+
+  // ---------- jogada ----------
+  function pintarLuz(novas) {
+    const d = $("luz-p"); while (d.children.length > est.luz) d.lastChild.remove();
+    while (d.children.length < est.luz) d.appendChild(document.createElement("i"));
+    [...d.children].forEach((e, i) => { e.className = i < est.trilha.length ? "on" : ""; if (novas && i >= est.luz - 2) e.className = "novo"; });
+    if (novas) setTimeout(() => est && pintarLuz(), 500);
+  }
+  function tentar(c, deArrasto) {
+    if (cena !== "jogo" || vit) return false;
+    const por = R.motivo(m, est, c);
+    if (por) {
+      const a = xy(aqui()), b = xy(c), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      if (!deArrasto) { tranco = { x: (b.x - a.x) / l, y: (b.y - a.y) / l, t: agora }; S.nao(); }
+      if (por === "luz") diz("Still glowing. It has to fade first.", 2.2);
+      if (por === "portao") { const k = +m.t[c]; diz(`The fern opens for ${k} glowing ${k === 1 ? "flower" : "flowers"}.`, 2.6); }
+      return false;
+    }
+    const antes = est, de = aqui(); hist.push(est); est = R.andar(m, est, c); seta = null;
+    const x = c % m.w, y = (c / m.w) | 0;
+    S.passo(x, y, m.h);
+    if (est.luz > antes.luz) { S.gota(); pintarLuz(true); ondas.push({ ...xy(c), t: agora, cor: "169,236,255" }); } else pintarLuz();
+    if (m.t[c] === "~") ondas.push({ ...xy(c), t: agora, cor: "150,200,220" });
+    for (const k of antes.trilha) if (!est.trilha.includes(k) && m.t[k] !== "~") {
+      sombras.push({ c: k, t: agora });
+      if (!calmo) for (let i = 0; i < 4; i++) brasas.push({ ...xy(k), vx: (Math.random() - 0.5) * 24, vy: -14 - Math.random() * 26, t: agora, v: 0.7 + Math.random() * 0.7 });
+      if (m.flores.includes(k)) S.apaga(k % m.w, (k / m.w) | 0, m.h);
+    }
+    if (m.flores.includes(c)) { S.flor(x, y, m.h); ondas.push({ ...xy(c), t: agora, cor: "255,214,150" }); }
+    const n0 = R.acesas(m, antes), n1 = R.acesas(m, est);
+    for (let i = 0; i < m.t.length; i++) { const k = m.t.charCodeAt(i) - 48; if (k >= 1 && k <= 9 && n0 < k && n1 >= k) { S.portao(); break; } }
+    const dx = c - de; if (dx === 1) vira = 1; if (dx === -1) vira = -1;
+    anda = { de, para: c, t: agora, dur: calmo ? 0.06 : 0.13, incl: Math.abs(dx) > 1 ? (dx > 0 ? 0.24 : -0.24) * vira : 0 };
+    if (dicaAte) dicaBase();
+    if (R.venceu(m, est)) vencer();
+    else if (!m.viz[c].some((v) => !R.motivo(m, est, v))) diz("Boxed in. Undo a few steps.");
+    return true;
+  }
+  function desfazer() {
+    if (cena !== "jogo" || vit || !hist.length) return;
+    est = hist.pop(); anda = null; fila = []; seta = null; S.volta(); pintarLuz(); dicaBase();
+  }
+  function recomecar() { if (cena !== "jogo" || vit) return; if (hist.length) S.volta(); est = R.comecar(m); hist = []; fila = []; anda = null; seta = null; pintarLuz(); dicaBase(); }
+  function ajudar() {
+    if (cena !== "jogo" || vit) return;
+    const r = R.resolver(m, est, 300000);
+    if (!r.caminho) { diz(r.completo ? "No way on from here. Undo a few steps." : "Even I can't see it from here. Try a restart.", 3.2); S.nao(); return; }
+    seta = { c: r.caminho[0], t: agora }; diz(r.passos === 1 ? "One more step." : `From here it can be done in ${r.passos} steps.`, 3.2);
+  }
+  function vencer() {
+    const ant = salvo.best[idx], reg = { steps: est.passos, w: m.w, h: m.h, trail: est.trilha.slice(), fl: m.flores.slice(), wet: est.trilha.filter((c) => m.t[c] === "~") };
+    vit = { t: agora, n: est.trilha.length, reg, tocou: 0, fase: 0 };
+    if (!ant || est.passos <= ant.steps) salvo.best[idx] = reg;
+    guardar(); fila = []; $("jogo").classList.add("some");
+  }
+  function mostrarFim() {
+    if (!vit || vit.fase) return; vit.fase = 1;
+    const p = FASES[idx].par, n = est.passos, ult = idx === FASES.length - 1;
+    $("frase").textContent = FASES[idx].line;
+    $("conta").textContent = n === p ? `${n} steps. No shorter way exists.` : `${n} steps. The shortest way takes ${p}.`;
+    $("b-prox").textContent = ult ? "Look at the sky" : "Next garden";
+    ir("fim"); trocaEm = -9; $("b-prox").focus({ preventScroll: true });
+  }
+  function proxima() { if (idx === FASES.length - 1) { vit = null; ir("ceu"); } else abrir(idx + 1); }
+
+  // ---------- desenho do jardim ----------
+  const oval = (c, x, y, rx, ry, a = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, TAU); };
+  function caixa(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function pintarChao() {
+    const k = document.createElement("canvas"); k.width = cv.width; k.height = cv.height; const c = k.getContext("2d"); c.scale(D, D);
+    const f = c.createRadialGradient(W / 2, oy + m.h * q / 2, q, W / 2, oy + m.h * q / 2, Math.max(W, H) * 0.75);
+    f.addColorStop(0, "#12302d"); f.addColorStop(0.55, "#0b1f21"); f.addColorStop(1, "#071114"); c.fillStyle = f; c.fillRect(0, 0, W, H);
+    // capim em volta
+    const tufos = Math.round(W * H / 5200);
+    for (let i = 0; i < tufos; i++) {
+      const x = acaso(i + idx * 91) * W, y = acaso(i * 3.3 + idx * 17) * H, dentro = x > ox - q * 0.35 && x < ox + m.w * q + q * 0.35 && y > oy - q * 0.35 && y < oy + m.h * q + q * 0.35;
+      if (dentro) continue;
+      c.strokeStyle = `rgba(${70 + acaso(i) * 40},${120 + acaso(i * 7) * 40},${100},${0.1 + acaso(i * 5) * 0.14})`; c.lineWidth = 1.6; c.lineCap = "round";
+      for (let b = -1; b <= 1; b++) { const a = b * 0.42 + (acaso(i * 11 + b) - 0.5) * 0.4, l = 9 + acaso(i * 13 + b) * 15; c.beginPath(); c.moveTo(x + b * 2, y); c.quadraticCurveTo(x + b * 3, y - l * 0.6, x + Math.sin(a) * l, y - Math.cos(a) * l); c.stroke(); }
+    }
+    for (let i = 0; i < m.t.length; i++) {
+      const t = m.t[i], p = { x: ox + (i % m.w) * q, y: oy + ((i / m.w) | 0) * q }, r1 = acaso(i + idx * 31), cx = p.x + q / 2, cy = p.y + q / 2;
+      if (t === "#") { pedra(c, cx, cy, i + idx * 57); continue; }
+      caixa(c, p.x + 2, p.y + 4, q - 4, q - 4, q * 0.2); c.fillStyle = "#061012"; c.fill();
+      const u = c.createLinearGradient(0, p.y, 0, p.y + q); u.addColorStop(0, `hsl(${163 + r1 * 10},${34 + r1 * 6}%,${21.5 + r1 * 3}%)`); u.addColorStop(1, `hsl(${168 + r1 * 10},36%,${16 + r1 * 2.4}%)`);
+      caixa(c, p.x + 2, p.y + 2, q - 4, q - 4, q * 0.2); c.fillStyle = u; c.fill();
+      c.strokeStyle = "rgba(170,215,180,.13)"; c.lineWidth = 1.4; c.lineCap = "round";
+      for (let b = 0; b < 5; b++) { const x = p.x + q * (0.16 + acaso(i * 9 + b) * 0.68), y = p.y + q * (0.28 + acaso(i * 5 + b * 3) * 0.58); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (acaso(b + i) - 0.5) * 5, y - 4 - acaso(i + b * 2) * 4); c.stroke(); }
+      if (t === "~") {
+        const P = Array.from({ length: 10 }, (_, a) => { const an = a / 10 * TAU, r = q * (0.35 + acaso(i * 3 + a) * 0.08); return [cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.86]; });
+        c.beginPath(); P.forEach((A, a) => { const B = P[(a + 1) % 10], X = (A[0] + B[0]) / 2, Y = (A[1] + B[1]) / 2; a ? c.quadraticCurveTo(A[0], A[1], X, Y) : c.moveTo(X, Y); }); c.quadraticCurveTo(P[0][0], P[0][1], (P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2); c.closePath();
+        c.lineJoin = "round"; c.lineWidth = q * 0.1; c.strokeStyle = c.fillStyle = "#0d2c41"; c.stroke(); c.fill();
+        const w = c.createLinearGradient(cx, cy - q * 0.4, cx, cy + q * 0.4); w.addColorStop(0, "#16455f"); w.addColorStop(1, "#0c2537"); c.fillStyle = w; c.fill();
+        c.fillStyle = "rgba(230,245,255,.75)"; for (let s = 0; s < 4; s++) { oval(c, cx + (acaso(i + s * 5) - 0.5) * q * 0.5, cy + (acaso(i * 2 + s * 7) - 0.5) * q * 0.4, 1.1, 1.1); c.fill(); }
+      }
+    }
+    return k;
+  }
+  function pedra(c, x, y, s) {
+    const r = q * (0.39 + acaso(s) * 0.05), n = 9, pts = [];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + acaso(s + i) * 0.35, k = r * (0.86 + acaso(s * 3 + i) * 0.2); pts.push([x + Math.cos(a) * k, y + Math.sin(a) * k * 0.86]); }
+    const forma = (dy) => { c.beginPath(); for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + dy; i ? c.quadraticCurveTo(a[0], a[1] + dy, mx, my) : c.moveTo(mx, my); } c.quadraticCurveTo(pts[0][0], pts[0][1] + dy, (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2 + dy); c.closePath(); };
+    forma(q * 0.07); c.fillStyle = "rgba(0,0,0,.4)"; c.fill();
+    const f = c.createLinearGradient(x, y - r, x, y + r); f.addColorStop(0, "#667876"); f.addColorStop(0.5, "#3f5153"); f.addColorStop(1, "#26353a"); forma(0); c.fillStyle = f; c.fill();
+    c.save(); forma(0); c.clip(); c.fillStyle = "rgba(116,160,112,.55)"; for (let i = 0; i < 5; i++) { oval(c, x + (acaso(s + i * 2) - 0.5) * r * 1.5, y - r * 0.62 + acaso(s * 2 + i) * r * 0.3, r * (0.14 + acaso(i + s) * 0.18), r * 0.13); c.fill(); } c.restore();
+  }
+  function halo(x, y, r, cor, a) { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${cor},${a})`); f.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  function flor(x, y, s, o, n) {
+    const puls = 1 + Math.sin(agora * 2 + n) * 0.03 * o;
+    if (o > 0.02) { g.globalCompositeOperation = "lighter"; halo(x, y, s * 1.05, "255,190,120", 0.42 * o); g.globalCompositeOperation = "source-over"; }
+    if (o < 0.98) { g.strokeStyle = `rgba(214,238,222,${0.5 * (1 - o)})`; g.lineWidth = Math.max(1.4, s * 0.022); g.setLineDash([s * 0.07, s * 0.075]); g.lineDashOffset = -agora * 5; oval(g, x, y, s * 0.37, s * 0.37); g.stroke(); g.setLineDash([]); }
+    const pet = (k, len, wid, cor) => { for (let i = 0; i < k; i++) { const a = n + i / k * TAU + (1 - o) * 0.6; g.save(); g.translate(x, y); g.rotate(a); oval(g, 0, -len * 0.56, wid, len * 0.56); g.fillStyle = cor; g.fill(); g.restore(); } };
+    const mix = (a, b) => a.map((v, i) => Math.round(lerp(v, b[i], o))).join();
+    pet(7, s * lerp(0.2, 0.4, o) * puls, s * lerp(0.05, 0.105, o), `rgb(${mix([112, 146, 134], [250, 226, 200])})`);
+    pet(7, s * lerp(0.15, 0.31, o) * puls, s * lerp(0.045, 0.085, o), `rgb(${mix([146, 180, 165], [255, 249, 236])})`);
+    oval(g, x, y, s * lerp(0.06, 0.095, o), s * lerp(0.06, 0.095, o)); g.fillStyle = `rgb(${mix([86, 120, 110], [255, 127, 94])})`; g.fill();
+  }
+  function samambaia(x, y, s, o, k, n) {
+    const l = s * lerp(0.46, 0.2, o);
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + TAU / 8; g.save(); g.translate(x + Math.cos(a) * s * 0.52, y + Math.sin(a) * s * 0.52); g.rotate(a + Math.PI + Math.sin(agora * 0.9 + i + x) * 0.03);
+      g.strokeStyle = "#8ccf8f"; g.lineWidth = s * 0.04; g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.6, -l * 0.1, l, l * 0.16); g.stroke();
+      g.fillStyle = "#5c9f69"; for (let j = 1; j <= 5; j++) { const t = j / 6, w = s * 0.12 * (1 - t * 0.55) * lerp(1, 0.6, o); oval(g, l * t, -w * 0.75, w * 0.38, w, 0.5); g.fill(); oval(g, l * t, w * 0.75, w * 0.38, w, -0.5); g.fill(); }
+      g.restore();
+    }
+    const r = k > 1 ? s * (k > 4 ? 0.17 : 0.12) : 0;
+    g.globalAlpha = lerp(1, 0.45, o); oval(g, x, y, r + s * 0.105, r + s * 0.105); g.fillStyle = "rgba(8,24,22,.88)"; g.fill();
+    for (let i = 0; i < k; i++) { const a = i / k * TAU - TAU / 4; oval(g, x + Math.cos(a) * r, y + Math.sin(a) * r, s * 0.047, s * 0.047); if (i < n) { g.fillStyle = "#ffcf8f"; g.fill(); } else { g.strokeStyle = "#cfe6cf"; g.lineWidth = Math.max(1.3, s * 0.02); g.stroke(); } }
+    g.globalAlpha = 1;
+  }
+  function gota(x, y, s) {
+    const b = y + Math.sin(agora * 2.2 + x) * s * 0.025; halo(x, b, s * 0.5, "150,225,255", 0.25);
+    g.beginPath(); g.moveTo(x, b - s * 0.27); g.bezierCurveTo(x + s * 0.07, b - s * 0.1, x + s * 0.18, b, x + s * 0.18, b + s * 0.09); g.arc(x, b + s * 0.09, s * 0.18, 0, Math.PI); g.bezierCurveTo(x - s * 0.18, b, x - s * 0.07, b - s * 0.1, x, b - s * 0.27);
+    const f = g.createLinearGradient(x, b - s * 0.25, x, b + s * 0.27); f.addColorStop(0, "#dff8ff"); f.addColorStop(1, "#5fb7dd"); g.fillStyle = f; g.fill();
+    oval(g, x - s * 0.06, b + s * 0.06, s * 0.03, s * 0.055, 0.5); g.fillStyle = "#fff"; g.fill();
+    g.fillStyle = "#d6f4ff"; g.font = `${Math.round(s * 0.19)}px Georgia, serif`; g.textAlign = "center"; g.fillText("+2", x + s * 0.3, b - s * 0.14);
+  }
+  // Cor da luz pela idade: creme quando nova, brasa quando vai apagar.
+  function corLuz(v) { const a = [224, 104, 52], b = [255, 180, 100], c = [255, 243, 206], t = v < 0.5 ? v * 2 : (v - 0.5) * 2, p = v < 0.5 ? a : b, r = v < 0.5 ? b : c; return p.map((x, i) => Math.round(lerp(x, r[i], t))).join(); }
+  function fita(pts) {
+    // Brilho em volta: halos macios em cada casa e no meio de cada par.
+    g.globalCompositeOperation = "lighter";
+    pts.forEach((p, i) => { if (!p.ok) return; const k = lerp(0.1, 0.2, p.v); halo(p.x, p.y, q * 0.62, corLuz(p.v), k); const n = pts[i + 1]; if (n && n.ok) halo((p.x + n.x) / 2, (p.y + n.y) / 2, q * 0.62, corLuz((p.v + n.v) / 2), k); });
+    g.globalCompositeOperation = "source-over";
+    // Miolo opaco, com a cor mudando ao longo de cada trecho; emendas não aparecem.
+    const cor = (v) => { const k = v === 0 && !calmo ? 0.72 + 0.28 * Math.sin(agora * 7) : 1; return `rgb(${corLuz(v).split(",").map((x) => Math.round(x * k)).join()})`; };
+    for (const [larg, clara] of [[0.25, 0], [0.13, 1]]) for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]; if (!p.ok) continue;
+      const tom = (v) => clara ? cor(Math.min(1, v + 0.3)) : cor(v);
+      const a = pts[i - 1], b = pts[i + 1], A = a && a.ok ? { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2, v: (a.v + p.v) / 2 } : null, B = b && b.ok ? { x: (p.x + b.x) / 2, y: (p.y + b.y) / 2, v: (p.v + b.v) / 2 } : null;
+      if (!A || !B) { oval(g, p.x, p.y, q * larg / 2, q * larg / 2); g.fillStyle = tom(p.v); g.fill(); if (!A && !B) continue; }
+      const I = A || { x: p.x, y: p.y, v: p.v }, F = B || { x: p.x, y: p.y, v: p.v };
+      if (Math.hypot(F.x - I.x, F.y - I.y) < 0.5) continue;
+      const u = g.createLinearGradient(I.x, I.y, F.x, F.y); u.addColorStop(0, tom(I.v)); u.addColorStop(1, tom(F.v));
+      g.strokeStyle = u; g.lineWidth = q * larg; g.lineCap = "round"; g.beginPath(); g.moveTo(I.x, I.y); if (A && B) g.quadraticCurveTo(p.x, p.y, F.x, F.y); else g.lineTo(F.x, F.y); g.stroke();
+    }
+  }
+  function caracol(x, y, s, dir, ang, mexe) {
+    const o = Math.sin(agora * 2.1), est1 = 1 + mexe * 0.12;
+    g.save(); g.translate(x, y); g.scale(dir, 1); g.rotate(ang); g.scale(s * est1, s / Math.sqrt(est1));
+    oval(g, 0, 0.27, 0.38, 0.07); g.fillStyle = "rgba(0,0,0,.35)"; g.fill();
+    const c = g.createLinearGradient(0, -0.2, 0, 0.28); c.addColorStop(0, "#fff0d2"); c.addColorStop(1, "#d8a877");
+    g.lineCap = "round"; g.strokeStyle = "#f6dcb4"; g.lineWidth = 0.042;
+    for (const [dx, dy, a] of [[0.29, -0.12, -0.05], [0.37, -0.1, 0.07]]) { const px = dx + a + o * 0.012, py = dy - 0.2; g.beginPath(); g.moveTo(dx, dy); g.quadraticCurveTo(dx + a * 0.2, dy - 0.12, px, py); g.stroke(); oval(g, px, py, 0.04, 0.04); g.fillStyle = "#fff6e4"; g.fill(); oval(g, px + 0.012, py, 0.02, 0.024); g.fillStyle = "#2b1a14"; g.fill(); }
+    g.beginPath(); g.moveTo(-0.43, 0.27); g.quadraticCurveTo(-0.24, 0.15, -0.02, 0.15); g.bezierCurveTo(0.15, 0.17, 0.18, 0.02, 0.24, -0.09); g.bezierCurveTo(0.29, -0.2, 0.45, -0.16, 0.43, -0.01); g.bezierCurveTo(0.42, 0.14, 0.4, 0.28, 0.24, 0.28); g.closePath(); g.fillStyle = c; g.fill();
+    g.strokeStyle = "#a8643f"; g.lineWidth = 0.016; g.beginPath(); g.arc(0.375, 0.0, 0.035, 0.5, 2.1); g.stroke();
+    const f = g.createRadialGradient(-0.12, -0.12, 0.02, -0.06, -0.02, 0.27); f.addColorStop(0, "#ffb88c"); f.addColorStop(0.55, "#e27052"); f.addColorStop(1, "#8f3540"); oval(g, -0.07, -0.01, 0.25, 0.235); g.fillStyle = f; g.fill();
+    g.strokeStyle = "rgba(96,28,38,.72)"; g.lineWidth = 0.026; g.beginPath();
+    for (let a = 0; a <= 5.4 * Math.PI / 1.5; a += 0.16) { const r = 0.205 * (1 - a / 12.6), X = -0.07 + Math.cos(a + 0.9) * r, Y = -0.01 + Math.sin(a + 0.9) * r * 0.94; a ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
+    oval(g, -0.16, -0.12, 0.05, 0.026, -0.7); g.fillStyle = "rgba(255,240,220,.6)"; g.fill();
+    g.restore();
+  }
+  const VAGA = Array.from({ length: 16 }, (_, i) => ({ x: acaso(i * 3 + 1), y: acaso(i * 7 + 2), f: acaso(i * 11) * TAU, v: 0.2 + acaso(i * 5) * 0.5 }));
+  function vagalumes(a) { if (calmo) return; g.globalCompositeOperation = "lighter"; for (const v of VAGA) { const x = (v.x + Math.sin(agora * 0.11 * v.v + v.f) * 0.09) * W, y = (v.y + Math.cos(agora * 0.14 * v.v + v.f * 2) * 0.08) * H, b = Math.max(0, Math.sin(agora * v.v * 1.6 + v.f)) * a; if (b > 0.02) { halo(x, y, 15, "226,240,150", 0.32 * b); oval(g, x, y, 1.5, 1.5); g.fillStyle = `rgba(250,255,200,${b})`; g.fill(); } } g.globalCompositeOperation = "source-over"; }
+
+  function jardim(dt) {
+    g.drawImage(chao, 0, 0, W, H);
+    let mexe = 0, pos = xy(aqui()), alvoIncl = 0;
+    if (anda) { const t = lim((agora - anda.t) / anda.dur), a = xy(anda.de), b = xy(anda.para); pos = { x: lerp(a.x, b.x, suave(t)), y: lerp(a.y, b.y, suave(t)) }; mexe = Math.sin(t * Math.PI); alvoIncl = anda.incl; if (t >= 1) { anda = null; } }
+    incl = lerp(incl, alvoIncl, 1 - Math.exp(-dt * 12));
+    if (tranco) { const t = (agora - tranco.t) / 0.18; if (t >= 1) tranco = null; else if (!calmo) { const k = Math.sin(t * Math.PI) * q * 0.09; pos = { x: pos.x + tranco.x * k, y: pos.y + tranco.y * k }; } }
+    for (const o of ondas) { const t = (agora - o.t) / 0.9; if (t < 1) { g.strokeStyle = `rgba(${o.cor},${0.5 * (1 - t)})`; g.lineWidth = 2; oval(g, o.x, o.y, q * (0.2 + t * 0.55), q * (0.2 + t * 0.5)); g.stroke(); } } ondas = ondas.filter((o) => agora - o.t < 0.9);
+    const n = est.trilha.length;
+    const pts = est.trilha.map((c, i) => ({ ...(i === n - 1 ? pos : xy(c)), ok: m.t[c] !== "~", v: est.luz <= 1 ? 1 : lim((est.luz - (n - i)) / (est.luz - 1)) }));
+    for (const s of sombras) { const t = (agora - s.t) / 0.5, p = xy(s.c); if (t < 1) { g.globalAlpha = 1 - t; halo(p.x, p.y, q * 0.4, "224,104,52", 0.5); g.globalAlpha = 1; } } sombras = sombras.filter((s) => agora - s.t < 0.5);
+    fita(pts);
+    const lit = R.acesas(m, est);
+    for (let i = 0; i < m.t.length; i++) {
+      const t = m.t[i], p = xy(i), k = t.charCodeAt(0) - 48;
+      if (t === "+") { const o = m.orvalho.indexOf(i); if (!(est.bebido & (1 << o))) gota(p.x, p.y, q); }
+      if (k >= 1 && k <= 9) { abreG[i] = lerp(abreG[i] || 0, lit >= k || est.trilha.includes(i) ? 1 : 0, 1 - Math.exp(-dt * 8)); samambaia(p.x, p.y, q, abreG[i], k, lit); }
+    }
+    m.flores.forEach((c, i) => { abre[i] = lerp(abre[i], est.trilha.includes(c) ? 1 : 0, 1 - Math.exp(-dt * 9)); const p = xy(c); flor(p.x, p.y, q, abre[i], i * 1.7 + idx); });
+    if (seta && agora - seta.t < 3.2) { const p = xy(seta.c), k = 0.5 + 0.5 * Math.sin((agora - seta.t) * 6); g.strokeStyle = `rgba(255,243,206,${0.35 + 0.6 * k})`; g.lineWidth = 3; caixa(g, p.x - q * 0.42, p.y - q * 0.42, q * 0.84, q * 0.84, q * 0.18); g.stroke(); } else seta = null;
+    g.globalCompositeOperation = "lighter"; for (const b of brasas) { const t = (agora - b.t) / b.v; if (t < 1) { oval(g, b.x + b.vx * t, b.y + b.vy * t, 1.8 * (1 - t) + 0.4, 1.8 * (1 - t) + 0.4); g.fillStyle = `rgba(255,150,80,${1 - t})`; g.fill(); } } brasas = brasas.filter((b) => agora - b.t < b.v); halo(pos.x, pos.y, q * 1.5, "255,200,130", 0.15); g.globalCompositeOperation = "source-over";
+    caracol(pos.x, pos.y - q * 0.05, q * 0.86, vira, incl, mexe);
+    vagalumes(0.8);
+  }
+
+  // ---------- céu ----------
+  let ceuFundo = null;
+  function ceu() {
+    if (!ceuFundo) {
+      ceuFundo = document.createElement("canvas"); ceuFundo.width = cv.width; ceuFundo.height = cv.height; const c = ceuFundo.getContext("2d"); c.scale(D, D);
+      const f = c.createLinearGradient(0, 0, 0, H); f.addColorStop(0, "#070d1f"); f.addColorStop(0.55, "#0e2138"); f.addColorStop(0.86, "#1d3b4c"); f.addColorStop(1, "#4a4a4d"); c.fillStyle = f; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < W * H / 2600; i++) { const b = acaso(i * 5); oval(c, acaso(i * 1.7 + 4) * W, Math.pow(acaso(i * 2.9 + 8), 1.25) * H * 0.95, 0.4 + b * b * 1.1, 0.4 + b * b * 1.1); c.fillStyle = `rgba(${205 + b * 50},${222 + b * 20},255,${0.12 + b * 0.42})`; c.fill(); }
+      c.fillStyle = "#060f12"; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) c.lineTo(x, H * 0.965 - Math.sin(x * 0.006 + 1) * H * 0.018 - acaso(x) * 6); c.lineTo(W, H); c.closePath(); c.fill();
+    }
+    g.drawImage(ceuFundo, 0, 0, W, H);
+  }
+  function estrela(x, y, r, a, grande) {
+    g.globalAlpha = a; g.globalCompositeOperation = "lighter"; halo(x, y, r * (grande ? 6 : 4.5), grande ? "255,196,130" : "190,220,255", 0.5); g.globalCompositeOperation = "source-over";
+    if (grande) { g.fillStyle = "#fff4dd"; g.beginPath(); for (let i = 0; i < 8; i++) { const an = i / 8 * TAU - TAU / 4, k = i % 2 ? r * 0.55 : r * 2.1; g.lineTo(x + Math.cos(an) * k, y + Math.sin(an) * k); } g.closePath(); g.fill(); }
+    else { oval(g, x, y, r, r); g.fillStyle = "#e8f2ff"; g.fill(); }
+    g.globalAlpha = 1;
+  }
+  // Lugar de cada ponto do caminho dentro de um quadro de lado 'lado' centrado em (cx, cy).
+  function figura(r, cx, cy, lado) {
+    const xs = r.trail.map((c) => c % r.w), ys = r.trail.map((c) => (c / r.w) | 0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), e = lado / Math.max(x1 - x0, y1 - y0, 2);
+    // Inclina e solta um pouco a figura, para parecer céu e não quadriculado.
+    const gira = (acaso(r.trail[0] * 5 + r.trail.length * 3 + r.w) - 0.5) * 1.1, co = Math.cos(gira), si = Math.sin(gira);
+    return r.trail.map((c, i) => { const X = (xs[i] - (x0 + x1) / 2 + (acaso(c * 3 + r.w) - 0.5) * 0.42) * e, Y = (ys[i] - (y0 + y1) / 2 + (acaso(c * 7 + r.h) - 0.5) * 0.42) * e; return { x: cx + X * co - Y * si, y: cy + X * si + Y * co, grande: r.fl.includes(c), agua: r.wet.includes(c) }; });
+  }
+  function constelacao(pts, quantos, r, a = 1) {
+    for (let i = 1; i < pts.length && i < quantos; i++) { const p = pts[i - 1], n = pts[i], t = lim(quantos - i); g.strokeStyle = `rgba(206,226,245,${(p.agua || n.agua ? 0.26 : 0.6) * a})`; g.lineWidth = Math.max(0.8, r * 0.5); if (p.agua || n.agua) g.setLineDash([r * 1.3, r * 1.6]); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(lerp(p.x, n.x, t), lerp(p.y, n.y, t)); g.stroke(); g.setLineDash([]); }
+    pts.forEach((p, i) => { if (i < quantos) estrela(p.x, p.y, r * (p.grande ? 1.25 : p.agua ? 0.55 : 0.85) * (1 + 0.12 * Math.sin(agora * 2.3 + i * 1.9)), a * lim((quantos - i) * 2), p.grande); });
+  }
+  function lugares() {
+    // 25 lugares numa espiral de passos iguais: o céu inteiro tem a forma de uma concha.
+    const topo = 74, pe = 92, cx = W / 2, cy = topo + (H - topo - pe) / 2, rx = Math.min(W / 2 - 44, (H - topo - pe) * 0.95), ry = (H - topo - pe) / 2 - 22, voltas = 2.55, am = [], N = 900; let soma = 0;
+    for (let i = 0; i <= N; i++) { const t = i / N, r = 1 - t * 0.97, a = -2.5 + t * voltas * TAU, p = { x: cx + Math.cos(a) * r * rx, y: cy + Math.sin(a) * r * ry }; if (i) soma += Math.hypot(p.x - am[i - 1].x, p.y - am[i - 1].y); p.s = soma; am.push(p); }
+    return FASES.map((_, i) => i === FASES.length - 1 ? am[N] : am.find((p) => p.s >= soma * 0.955 * i / (FASES.length - 2) - 1e-6) || am[N]);
+  }
+  let lug = [];
+  function montarCeu() {
+    lug = lugares(); const c = $("ceu"); let b = [...c.querySelectorAll(".fase")];
+    if (!b.length) b = FASES.map((f, i) => { const e = document.createElement("button"); e.className = "fase"; e.textContent = String(i + 1); e.onclick = () => abrir(i); const fala = () => legenda(i); e.onmouseenter = fala; e.onfocus = fala; e.onmouseleave = () => legenda(-1); c.appendChild(e); return e; });
+    b.forEach((e, i) => { const r = salvo.best[i]; e.style.left = lug[i].x + "px"; e.style.top = lug[i].y + "px"; e.classList.toggle("feita", !!r); e.classList.toggle("atual", !r && i === proximaAberta()); e.setAttribute("aria-label", `Garden ${i + 1}, ${FASES[i].name}${r ? ", solved in " + r.steps + " steps" : ""}`); });
+    legenda(-1);
+  }
+  const proximaAberta = () => { const i = FASES.findIndex((_, k) => !salvo.best[k]); return i < 0 ? FASES.length - 1 : i; };
+  function legenda(i) {
+    const r = salvo.best[i], n = Object.keys(salvo.best).length;
+    if (i >= 0) { $("legenda").textContent = `${FASES[i].name}${r ? `, ${r.steps} steps${r.steps === FASES[i].par ? ", the fewest possible" : ""}` : ""}`; return; }
+    const passos = Object.values(salvo.best).reduce((a, b) => a + b.steps, 0);
+    $("legenda").textContent = n === FASES.length ? `The whole shell. You drew it in ${passos} steps.` : n ? `${n} of ${FASES.length} constellations` : "An empty sky. Pick any garden.";
+  }
+  function desenharCeu() {
+    ceu(); const t0 = agora - trocaEm, r = lim(Math.min(W, H) / 620, 0.62, 1.35), lado = Math.min(W, H) * 0.088;
+    for (let i = 1; i < FASES.length; i++) if (salvo.best[i] && salvo.best[i - 1]) { const a = lug[i - 1], b = lug[i], t = lim(t0 * 4 - i * 0.22); g.strokeStyle = "rgba(255,200,140,.2)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(lerp(a.x, b.x, t), lerp(a.y, b.y, t)); g.stroke(); }
+    FASES.forEach((_, i) => { const b = salvo.best[i], p = lug[i]; if (b) { const f = figura(b, p.x, p.y, lado); constelacao(f, calmo ? 99 : t0 * 26 - i * 1.6, r * 1.5); } });
+  }
+  function cenaVitoria() {
+    const t = agora - vit.t, n = vit.n, ini = 0.55, ritmo = calmo ? 0.03 : 0.12, fimNotas = ini + n * ritmo, sobe = suave((t - fimNotas) / 1.3), a = suave((t - ini) / 0.9);
+    if (cena === "jogo" || sobe < 1) jardim(1 / 60);
+    g.globalAlpha = Math.max(a * 0.72, sobe); ceu(); g.globalAlpha = 1;
+    const ate = lim((t - ini) / ritmo, 0, n + 2), alvo = figura(vit.reg, W / 2, H * 0.36, Math.min(W * 0.72, H * 0.42));
+    const pts = alvo.map((p, i) => { const b = xy(vit.reg.trail[i]); return { ...p, x: lerp(b.x, p.x, sobe), y: lerp(b.y, p.y, sobe) }; });
+    constelacao(pts, ate, lerp(q * 0.055, Math.min(W, H) * 0.0072, sobe));
+    while (vit.tocou < Math.min(n, Math.floor(ate))) { const c = vit.reg.trail[vit.tocou++], x = c % m.w, y = (c / m.w) | 0; if (m.flores.includes(c)) S.flor(x, y, m.h); else S.passo(x, y, m.h); }
+    if (!vit.acorde && t > fimNotas + 0.1) { vit.acorde = true; S.final(); }
+    if (t > fimNotas + 1.35) mostrarFim();
+    vagalumes(0.35 * (1 - sobe));
+  }
+  function cenaTitulo() {
+    ceu(); const lado = Math.min(W * 0.8, H * 0.46), cy = H * 0.3, pts = [];
+    for (let i = 0; i < 25; i++) { const a = -0.6 + i * 0.56, r = lado * 0.5 * Math.pow(1 - i / 26, 0.85); pts.push({ x: W / 2 + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.86, grande: i % 4 === 0, agua: false }); }
+    constelacao(pts, calmo ? 99 : agora * 7, Math.min(W, H) * 0.0046 + 1);
+    const p = H - 30, x = W * 0.5 + Math.sin(agora * 0.05) * W * 0.3; caracol(x, p, Math.min(64, W * 0.13), Math.cos(agora * 0.05) >= 0 ? 1 : -1, 0, 0.3 + 0.3 * Math.sin(agora * 3));
+  }
+
+  // ---------- controles ----------
+  function passo(dx, dy) {
+    if (cena !== "jogo" || vit) return; const a = fila.length ? fila[fila.length - 1] : aqui(), x = a % m.w + dx, y = ((a / m.w) | 0) + dy;
+    if (x < 0 || y < 0 || x >= m.w || y >= m.h) { if (!fila.length) { tranco = { x: dx, y: dy, t: agora }; S.nao(); } return; }
+    if (fila.length < 3) fila.push(y * m.w + x);
+  }
+  const TEC = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; S.ligar(); const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === "m") { alternarSom(); return; }
+    if (cena === "titulo" && (k === "Enter" || k === " ")) { e.preventDefault(); comecar(); return; }
+    if (cena === "jogo") {
+      if (vit) { vit.t -= 9; e.preventDefault(); return; }
+      if (TEC[k]) { e.preventDefault(); passo(...TEC[k]); } else if (k === "z" || k === "Backspace") { e.preventDefault(); desfazer(); } else if (k === "r") recomecar(); else if (k === "h") ajudar(); else if (k === "Escape") ir("ceu");
+    } else if (cena === "ceu" && k === "Escape") voltar();
+  });
+  let ap = null;
+  const casaEm = (x, y) => { const cx = Math.floor((x - ox) / q), cy = Math.floor((y - oy) / q); return cx >= 0 && cy >= 0 && cx < m.w && cy < m.h ? cy * m.w + cx : -1; };
+  cv.addEventListener("pointerdown", (e) => {
+    S.ligar(); if (cena !== "jogo") return; if (vit) { vit.t -= 9; return; }
+    cv.setPointerCapture(e.pointerId); const c = casaEm(e.clientX, e.clientY), p = xy(aqui()), perto = Math.hypot(e.clientX - p.x, e.clientY - p.y) < q * 1.6;
+    ap = { x: e.clientX, y: e.clientY, segue: perto, pisadas: 0 }; if (c >= 0 && c !== aqui() && m.viz[aqui()].includes(c)) { ap.segue = true; if (tentar(c)) ap.pisadas++; } else if (c >= 0 && m.t[c] === "#" && perto) S.nao();
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!ap || cena !== "jogo" || vit) return;
+    if (ap.segue) {
+      const c = casaEm(e.clientX, e.clientY); if (c < 0 || c === aqui() || c === ap.falhou) return;
+      if (ap.pisadas && est.trilha.length > 1 && c === est.trilha[est.trilha.length - 2] && hist.length && R.motivo(m, est, c)) { desfazer(); ap.pisadas--; ap.falhou = -1; return; }
+      const p = xy(aqui()), dx = e.clientX - p.x, dy = e.clientY - p.y; let alvo = c;
+      if (!m.viz[aqui()].includes(c)) { const a = aqui(), h = a + Math.sign(dx), v = a + Math.sign(dy) * m.w, ord = Math.abs(dx) > Math.abs(dy) ? [h, v] : [v, h]; alvo = ord.find((k) => m.viz[a].includes(k) && !R.motivo(m, est, k)); if (alvo === undefined) return; }
+      if (tentar(alvo, true)) { ap.pisadas++; ap.falhou = -1; } else ap.falhou = c;
+    } else { const dx = e.clientX - ap.x, dy = e.clientY - ap.y; if (Math.max(Math.abs(dx), Math.abs(dy)) > 30) { Math.abs(dx) > Math.abs(dy) ? passo(Math.sign(dx), 0) : passo(0, Math.sign(dy)); ap.x = e.clientX; ap.y = e.clientY; } }
+  });
+  for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, () => { ap = null; });
+
+  function comecar() { S.ligar(); abrir(Object.keys(salvo.best).length ? proximaAberta() : 0); }
+  function voltar() { if (!m) abrir(proximaAberta()); else if (salvo.best[idx] && vit) proxima(); else ir("jogo"); }
+  function alternarSom() { salvo.mute = !salvo.mute; S.mudo(salvo.mute); $("b-som").textContent = salvo.mute ? "sound off" : "sound on"; guardar(); }
+  $("comecar").onclick = comecar; $("b-undo").onclick = desfazer; $("b-re").onclick = recomecar; $("b-hint").onclick = ajudar; $("b-sky").onclick = () => ir("ceu"); $("b-som").onclick = () => { S.ligar(); alternarSom(); };
+  $("b-prox").onclick = proxima; $("b-denovo").onclick = () => abrir(idx); $("b-ceu2").onclick = () => ir("ceu"); $("b-voltar").onclick = voltar;
+  $("b-foto").onclick = () => cv.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "my-slow-constellations.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+
+  // ---------- laço ----------
+  let antes = 0;
+  function quadro(ms) {
+    const dt = Math.min(0.05, ms / 1000 - antes); antes = ms / 1000; agora += dt;
+    if (dicaAte && agora > dicaAte) dicaBase();
+    if (cena === "jogo" && !vit && fila.length && !anda) { const c = fila.shift(); if (!tentar(c)) fila = []; }
+    g.setTransform(D, 0, 0, D, 0, 0);
+    if (cena === "titulo") cenaTitulo(); else if (cena === "ceu") desenharCeu(); else if (vit) cenaVitoria(); else { jardim(dt); const f = lim((agora - trocaEm) / 0.5); if (f < 1) { g.fillStyle = `rgba(7,13,31,${1 - f})`; g.fillRect(0, 0, W, H); } }
+    requestAnimationFrame(quadro);
+  }
+  addEventListener("resize", medir);
+  S.mudo(salvo.mute); $("b-som").textContent = salvo.mute ? "sound off" : "sound on";
+  if (Object.keys(salvo.best).length) $("comecar").textContent = "Continue";
+  medir(); ir("titulo", true); requestAnimationFrame(quadro);
+  globalThis.Teste = { ver: () => ({ cena, idx, passos: est && est.passos, vit: !!vit, aqui: est && aqui(), fila: fila.length, dica: $("dica").textContent }), abrir: (i) => abrir(i, true), q: () => ({ q, ox, oy }) };
+})();
+</script>
+</body>
+</html>
